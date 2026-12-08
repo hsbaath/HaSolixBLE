@@ -1319,6 +1319,12 @@ class SolixSensorEntity(SensorEntity):
         self._attr_device_class = device_class
         self._attr_options = enum_options
         self._attr_state_class = state_class
+
+        # Power readings have 0.01 W resolution; without an explicit display
+        # precision the frontend rounds them to whole watts.
+        if device_class is SensorDeviceClass.POWER:
+            self._attr_suggested_display_precision = 2
+
         self._attr_device_info = DeviceInfo(
             name=device.name,
             connections={(CONNECTION_BLUETOOTH, device.address)},

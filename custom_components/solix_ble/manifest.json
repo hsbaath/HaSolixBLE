@@ -29,5 +29,5 @@
     "issue_tracker": "https://github.com/flip-dots/HaSolixBLE/issues",
     "requirements": ["SolixBLE @ git+https://github.com/hsbaath/SolixBLE@feat/maggo-display-settings"],
     "loggers": ["bleak", "SolixBLE"],
-    "version": "3.9.1"
+    "version": "3.9.2"
 }
