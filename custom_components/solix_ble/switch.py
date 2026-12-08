@@ -18,6 +18,7 @@ from SolixBLE import (
     F2000,
     F2600,
     F3800,
+    MagGo3in1,
     PortStatus,
     PrimeCharger160w,
     PrimeCharger250w,
@@ -171,6 +172,14 @@ async def async_setup_entry(
             ),
         )
 
+    # Support for the clock display switch of the MagGo 3-in-1
+    if isinstance(device, MagGo3in1):
+        switches.append(
+            SolixClockDisplaySwitch(
+                device,
+            ),
+        )
+
     async_add_entities(switches)
 
 
@@ -254,3 +263,54 @@ class SolixSwitchEntity(SwitchEntity):
     async def async_turn_off(self, **kwargs):
         """Turn the entity on."""
         await self._off_function()
+
+
+class SolixClockDisplaySwitch(SwitchEntity):
+    """Representation of the clock display switch of a MagGo 3-in-1."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Clock display"
+
+    def __init__(self, device: MagGo3in1) -> None:
+        """Initialize the clock display switch.
+
+        :param device: The device API object.
+        """
+        self._device = device
+        self._attr_is_on: bool | None = None
+        self._attr_unique_id = f"{device.address}_clock_display"
+        self._attr_device_info = DeviceInfo(
+            name=device.name,
+            connections={(CONNECTION_BLUETOOTH, device.address)},
+        )
+        self._update_updatable_attributes()
+
+    async def async_added_to_hass(self) -> None:
+        """Run when this Entity has been added to HA."""
+        self._device.add_callback(self._state_change_callback)
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Run when entity will be removed from HA."""
+        self._device.remove_callback(self._state_change_callback)
+
+    def _update_updatable_attributes(self) -> None:
+        """Update this entities updatable attrs from the devices state."""
+        self._attr_available = self._device.available
+
+    def _state_change_callback(self) -> None:
+        """Run when device informs of state update. Updates local properties."""
+        _LOGGER.debug("Received state notification from device %s", self.name)
+        self._update_updatable_attributes()
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs):
+        """Turn the clock display on."""
+        await self._device.set_clock_display(True)
+        self._attr_is_on = True
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs):
+        """Turn the clock display off."""
+        await self._device.set_clock_display(False)
+        self._attr_is_on = False
+        self.async_write_ha_state()
