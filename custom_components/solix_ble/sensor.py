@@ -1238,6 +1238,45 @@ async def async_setup_entry(
             )
         )
 
+    # Wireless charging pad 1 voltage and current
+    if type(device) in [MagGo3in1]:
+        sensors.append(
+            SolixSensorEntity(
+                device, "Pad 1 Voltage", "V", "pad_1_voltage", SensorDeviceClass.VOLTAGE
+            )
+        )
+        sensors.append(
+            SolixSensorEntity(
+                device, "Pad 1 Current", "A", "pad_1_current", SensorDeviceClass.CURRENT
+            )
+        )
+
+    # Wireless charging pad 2 voltage and current
+    if type(device) in [MagGo3in1]:
+        sensors.append(
+            SolixSensorEntity(
+                device, "Pad 2 Voltage", "V", "pad_2_voltage", SensorDeviceClass.VOLTAGE
+            )
+        )
+        sensors.append(
+            SolixSensorEntity(
+                device, "Pad 2 Current", "A", "pad_2_current", SensorDeviceClass.CURRENT
+            )
+        )
+
+    # Wireless charging pad 3 voltage and current
+    if type(device) in [MagGo3in1]:
+        sensors.append(
+            SolixSensorEntity(
+                device, "Pad 3 Voltage", "V", "pad_3_voltage", SensorDeviceClass.VOLTAGE
+            )
+        )
+        sensors.append(
+            SolixSensorEntity(
+                device, "Pad 3 Current", "A", "pad_3_current", SensorDeviceClass.CURRENT
+            )
+        )
+
     # Power bank charging port status
     if type(device) in [PrimeChargeBase150w]:
         sensors.append(
@@ -1322,7 +1361,11 @@ class SolixSensorEntity(SensorEntity):
 
         # Power readings have 0.01 W resolution; without an explicit display
         # precision the frontend rounds them to whole watts.
-        if device_class is SensorDeviceClass.POWER:
+        if device_class in (
+            SensorDeviceClass.POWER,
+            SensorDeviceClass.VOLTAGE,
+            SensorDeviceClass.CURRENT,
+        ):
             self._attr_suggested_display_precision = 2
 
         self._attr_device_info = DeviceInfo(
