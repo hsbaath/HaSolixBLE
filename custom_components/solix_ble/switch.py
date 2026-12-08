@@ -9,6 +9,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from SolixBLE import (
     C300,
     C300DC,
@@ -265,7 +266,7 @@ class SolixSwitchEntity(SwitchEntity):
         await self._off_function()
 
 
-class SolixClockDisplaySwitch(SwitchEntity):
+class SolixClockDisplaySwitch(SwitchEntity, RestoreEntity):
     """Representation of the clock display switch of a MagGo 3-in-1."""
 
     _attr_has_entity_name = True
@@ -287,6 +288,14 @@ class SolixClockDisplaySwitch(SwitchEntity):
 
     async def async_added_to_hass(self) -> None:
         """Run when this Entity has been added to HA."""
+        await super().async_added_to_hass()
+
+        # The device does not report the clock display state, so restore the
+        # last value Home Assistant set before the restart.
+        if (last_state := await self.async_get_last_state()) is not None:
+            if last_state.state in ("on", "off"):
+                self._attr_is_on = last_state.state == "on"
+
         self._device.add_callback(self._state_change_callback)
 
     async def async_will_remove_from_hass(self) -> None:

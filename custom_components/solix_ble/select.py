@@ -9,6 +9,7 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from SolixBLE import ClockFormat, DisplayTimeout, MagGo3in1, SolixBLEDevice, WorkMode
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ async def async_setup_entry(
     async_add_entities(selects)
 
 
-class SolixSelectEntity(SelectEntity):
+class SolixSelectEntity(SelectEntity, RestoreEntity):
     """Representation of a select."""
 
     _attr_has_entity_name = True
@@ -99,6 +100,14 @@ class SolixSelectEntity(SelectEntity):
 
     async def async_added_to_hass(self) -> None:
         """Run when this Entity has been added to HA."""
+        await super().async_added_to_hass()
+
+        # The device does not report these settings, so restore the last value
+        # Home Assistant set before the restart.
+        if (last_state := await self.async_get_last_state()) is not None:
+            if last_state.state in self._attr_options:
+                self._attr_current_option = last_state.state
+
         self._device.add_callback(self._state_change_callback)
 
     async def async_will_remove_from_hass(self) -> None:

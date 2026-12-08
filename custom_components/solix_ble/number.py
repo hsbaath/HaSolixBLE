@@ -10,6 +10,7 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from SolixBLE import MagGo3in1
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ async def async_setup_entry(
     async_add_entities(numbers)
 
 
-class SolixScreenBrightnessNumber(NumberEntity):
+class SolixScreenBrightnessNumber(NumberEntity, RestoreEntity):
     """Representation of a screen brightness number."""
 
     _attr_has_entity_name = True
@@ -62,6 +63,23 @@ class SolixScreenBrightnessNumber(NumberEntity):
 
     async def async_added_to_hass(self) -> None:
         """Run when this Entity has been added to HA."""
+        await super().async_added_to_hass()
+
+        # The device does not report the brightness, so restore the last value
+        # Home Assistant set before the restart.
+        if (last_state := await self.async_get_last_state()) is not None:
+            try:
+                brightness = float(last_state.state)
+            except ValueError:
+                pass
+            else:
+                if (
+                    self._attr_native_min_value
+                    <= brightness
+                    <= self._attr_native_max_value
+                ):
+                    self._attr_native_value = brightness
+
         self._device.add_callback(self._state_change_callback)
 
     async def async_will_remove_from_hass(self) -> None:
