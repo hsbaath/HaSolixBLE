@@ -1,6 +1,7 @@
 """SolixBLE integration."""
 
 import logging
+from datetime import timedelta
 
 from homeassistant.components.bluetooth import (
     async_ble_device_from_address,
@@ -10,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.event import async_track_time_interval
 from SolixBLE import (
     C300,
     C300DC,
@@ -118,8 +120,34 @@ async def async_setup_entry(hass: HomeAssistant, entry: SolixBLEConfigEntry) -> 
 
     entry.runtime_data = device
 
+    # The charger has no RTC battery, so its clock drifts while connected and
+    # is lost on a power cycle. Models that accept a mid-session clock sync get
+    # the time re-sent periodically (the initial sync happens in the handshake).
+    if getattr(device, "SUPPORTS_CLOCK_SYNC", False):
+
+        async def _async_sync_clock(_now) -> None:
+            try:
+                await device.sync_clock()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Failed to sync the device clock", exc_info=True)
+
+        entry.async_on_unload(
+            async_track_time_interval(
+                hass,
+                _async_sync_clock,
+                timedelta(hours=6),
+            )
+        )
+
     await hass.config_entries.async_forward_entry_setups(
-        entry, [Platform.SENSOR, Platform.SWITCH, Platform.SELECT, Platform.NUMBER]
+        entry,
+        [
+            Platform.SENSOR,
+            Platform.SWITCH,
+            Platform.SELECT,
+            Platform.NUMBER,
+            Platform.BUTTON,
+        ],
     )
 
     return True
@@ -140,6 +168,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: SolixBLEConfigEntry) ->
     unload_ok_number = await hass.config_entries.async_forward_entry_unload(
         entry, Platform.NUMBER
     )
+    unload_ok_button = await hass.config_entries.async_forward_entry_unload(
+        entry, Platform.BUTTON
+    )
 
     await entry.runtime_data.disconnect()
 
@@ -150,4 +181,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: SolixBLEConfigEntry) ->
         and unload_ok_switch
         and unload_ok_select
         and unload_ok_number
+        and unload_ok_button
     )
